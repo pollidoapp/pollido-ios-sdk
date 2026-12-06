@@ -1,0 +1,19 @@
+// swift-tools-version:5.7
+// Pollido iOS SDK
+//
+// Kurulum (müşteri uygulaması): Xcode → File → Add Package Dependencies → bu paketin adresi.
+// macOS platformu yalnızca çekirdek kodun (ağ, kimlik, veri sınırları, link kuralları)
+// Mac'te `swift test` ile test edilebilmesi için var; popup gösterimi yalnızca iOS'ta derlenir.
+import PackageDescription
+
+let package = Package(
+    name: "PollidoSDK",
+    platforms: [.iOS(.v13), .macOS(.v11)],
+    products: [
+        .library(name: "PollidoSDK", targets: ["PollidoSDK"]),
+    ],
+    targets: [
+        .target(name: "PollidoSDK"),
+        .testTarget(name: "PollidoSDKTests", dependencies: ["PollidoSDK"]),
+    ]
+)

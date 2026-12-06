@@ -1,0 +1,25 @@
+# Her PR'da ve main'e gönderimde SDK testlerini çalıştırır.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: iOS SDK testleri
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - name: iOS simülatörü için derle
+        run: xcodebuild -scheme PollidoSDK -destination 'generic/platform=iOS Simulator' build
