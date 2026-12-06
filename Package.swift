@@ -13,7 +13,11 @@ let package = Package(
         .library(name: "PollidoSDK", targets: ["PollidoSDK"]),
     ],
     targets: [
-        .target(name: "PollidoSDK"),
+        .target(
+            name: "PollidoSDK",
+            // Apple gizlilik bildirimi: SDK'nın topladığı veriler ve UserDefaults kullanımı (CA92.1)
+            resources: [.copy("Resources/PrivacyInfo.xcprivacy")]
+        ),
         .testTarget(name: "PollidoSDKTests", dependencies: ["PollidoSDK"]),
     ]
 )
