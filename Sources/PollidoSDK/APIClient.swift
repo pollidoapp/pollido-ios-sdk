@@ -28,6 +28,55 @@ struct InteractionBody: Encodable, Equatable {
     let experienceId: String?
 }
 
+/// POST /sdk/v1/push/token gövdesi. userId yoksa cihaz kullanıcıdan ayrılır (çıkış).
+struct PushTokenBody: Encodable, Equatable {
+    let anonymousId: String
+    let userId: String?
+    let pushToken: String
+    let platform: String
+    let sdkVersion: String
+    /// Uygulamanın adres şeması (ör. "myapp"). Panel, test cihazı QR kodunu bu adresle oluşturur.
+    var urlScheme: String? = nil
+
+    // userId nil olsa da gönderilsin (null): backend cihazı kullanıcıdan ayırır
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(anonymousId, forKey: .anonymousId)
+        try c.encode(userId, forKey: .userId)
+        try c.encode(pushToken, forKey: .pushToken)
+        try c.encode(platform, forKey: .platform)
+        try c.encode(sdkVersion, forKey: .sdkVersion)
+        try c.encodeIfPresent(urlScheme, forKey: .urlScheme)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case anonymousId, userId, pushToken, platform, sdkVersion, urlScheme
+    }
+}
+
+/// POST /sdk/v1/push/token/remove gövdesi
+struct PushRemoveBody: Encodable, Equatable {
+    let anonymousId: String
+}
+
+/// POST /sdk/v1/push/test-device gövdesi (panelde gösterilen QR kod okutuldu)
+struct PushTestDeviceBody: Encodable, Equatable {
+    let anonymousId: String
+    let code: String
+}
+
+/// POST /sdk/v1/push/test-device yanıtı: { data: { name } }
+private struct PushTestDeviceResponse: Decodable {
+    struct Data: Decodable { let name: String? }
+    let data: Data?
+}
+
+/// POST /sdk/v1/push/opened gövdesi
+struct PushOpenedBody: Encodable, Equatable {
+    let anonymousId: String
+    let pushId: String
+}
+
 enum InteractionType: String {
     case impression, click, close
 }
@@ -81,6 +130,31 @@ final class APIClient {
         }
         post(path: "sdk/v1/campaigns/\(campaignId)/\(type.rawValue)", body: body) { result in
             completion(result.map { _ in () })
+        }
+    }
+
+    func registerPushToken(_ body: PushTokenBody, completion: @escaping (Result<Void, APIError>) -> Void = { _ in }) {
+        post(path: "sdk/v1/push/token", body: body) { completion($0.map { _ in () }) }
+    }
+
+    func removePushToken(_ body: PushRemoveBody, completion: @escaping (Result<Void, APIError>) -> Void = { _ in }) {
+        post(path: "sdk/v1/push/token/remove", body: body) { completion($0.map { _ in () }) }
+    }
+
+    func pushOpened(_ body: PushOpenedBody, completion: @escaping (Result<Void, APIError>) -> Void = { _ in }) {
+        guard APIClient.isObjectId(body.pushId) else {
+            completion(.failure(.invalidCampaignId))
+            return
+        }
+        post(path: "sdk/v1/push/opened", body: body) { completion($0.map { _ in () }) }
+    }
+
+    /// Bu cihazı test cihazı yapar; başarılıysa panelde verilen cihaz adını döner
+    func pairTestDevice(_ body: PushTestDeviceBody, completion: @escaping (Result<String?, APIError>) -> Void) {
+        post(path: "sdk/v1/push/test-device", body: body) { result in
+            completion(result.map { data in
+                (try? JSONDecoder().decode(PushTestDeviceResponse.self, from: data))?.data?.name
+            })
         }
     }
 

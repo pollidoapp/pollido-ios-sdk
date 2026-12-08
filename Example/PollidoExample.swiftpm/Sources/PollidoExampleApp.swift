@@ -1,11 +1,48 @@
 import SwiftUI
+import UserNotifications
 import PollidoSDK
+
+/// Push bildirimleri için: cihaz anahtarını SDK'ya iletir, bildirime dokunulunca SDK'ya bildirir.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Pollido.setPushToken(deviceToken)
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("[Örnek] Bildirim kaydı başarısız: \(error.localizedDescription)")
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        Pollido.handleNotification(response.notification.request.content.userInfo)
+        completionHandler()
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+}
 
 @main
 struct PollidoExampleApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // Panelde "Test cihazı ekle" QR kodu okutulunca bu telefon test cihazı olur
+                .onOpenURL { Pollido.handleURL($0) }
         }
     }
 }
@@ -46,6 +83,13 @@ struct ContentView: View {
                         call("track(\"Add To Cart\")") { Pollido.track("Add To Cart", properties: ["sku": "X1", "price": 249.9]) }
                     }
                     Button("purchase(orderId: \"SIP-1\")") { call("purchase") { Pollido.purchase(orderId: "SIP-1", properties: ["total": 250]) } }
+                }
+
+                Section(header: Text("Push")) {
+                    Button("Bildirim izni iste") {
+                        call("registerForPushNotifications") { Pollido.registerForPushNotifications() }
+                    }
+                    .accessibilityIdentifier("pushPermission")
                 }
 
                 Section(header: Text("Kullanıcı")) {

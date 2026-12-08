@@ -13,7 +13,7 @@ sayfasına bakın.
 
 1. Xcode'da **File → Add Package Dependencies…** menüsünü açın.
 2. Arama alanına bu adresi yazın: `https://github.com/pollidoapp/pollido-ios-sdk`
-3. Sürüm olarak **Up to Next Major Version** ve `1.0.0` seçin.
+3. Sürüm olarak **Up to Next Major Version** ve `1.1.0` seçin.
 4. `PollidoSDK` ürününü uygulamanıza ekleyin.
 
 ## Kullanım
@@ -79,6 +79,67 @@ final class LinkHandler: PollidoDelegate {
 let linkHandler = LinkHandler()
 Pollido.delegate = linkHandler   // SDK bu nesneyi tutmaz, siz saklayın
 ```
+
+## Push bildirimleri
+
+1. Pollido panelinde **Ayarlar › Projeler › (mobil uygulama) › Push** penceresine Apple anahtarınızı (`.p8`, Key ID, Team ID, Bundle ID) ekleyin.
+2. Xcode'da **Signing & Capabilities › + Capability › Push Notifications** ekleyin.
+3. İzin isteyin, Apple'ın verdiği cihaz anahtarını SDK'ya iletin ve bildirime dokunulunca SDK'ya bildirin:
+
+```swift
+// didFinishLaunching içinde, Pollido.start'tan sonra
+UNUserNotificationCenter.current().delegate = self
+Pollido.registerForPushNotifications()
+
+func application(_ application: UIApplication,
+                 didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    Pollido.setPushToken(deviceToken)
+}
+
+func userNotificationCenter(_ center: UNUserNotificationCenter,
+                            didReceive response: UNNotificationResponse,
+                            withCompletionHandler completionHandler: @escaping () -> Void) {
+    Pollido.handleNotification(response.notification.request.content.userInfo)
+    completionHandler()
+}
+```
+
+Cihaz, `identify` ile verilen kullanıcıya bağlanır ve `reset` ile ayrılır. Kullanıcı uygulamanızda bildirimleri kapatırsa `Pollido.removePushToken()` çağırın. Bildirimler müşterinin sunucusundan `POST /api/v1/push/send` ile gönderilir.
+
+### Bildirimde görsel (isteğe bağlı)
+
+iPhone bildirimdeki görseli kendisi indirmez. Görselli bildirimlerin görselle gösterilmesi için uygulamanıza bir bildirim eklentisi ekleyin; eklenti yoksa bildirim yine gelir, yalnızca görsel görünmez.
+
+1. Xcode'da **File › New › Target › Notification Service Extension** seçin.
+2. Yeni eklenti hedefine bu paketteki **PollidoNotificationService** kitaplığını ekleyin (ana `PollidoSDK` gerekmez).
+3. Eklentideki `NotificationService.swift` dosyasını şununla değiştirin:
+
+```swift
+import PollidoNotificationService
+
+class NotificationService: PollidoNotificationService {}
+```
+
+Eklenti yalnızca görselli Pollido bildirimlerinde görseli indirip ekler (yalnızca `https`, en çok 10 MB, JPEG/PNG/GIF/HEIC); diğer bildirimler olduğu gibi gösterilir. Görsel zamanında inmezse bildirim görselsiz gösterilir. Kendi eklentiniz zaten varsa `didReceive` içinde `PollidoRichPush.handle(request, contentHandler: contentHandler)` çağırın; `false` dönerse bildirimi siz tamamlarsınız.
+
+### Test cihazı (isteğe bağlı)
+
+Panelden kampanya testlerini kendi telefonunuza göndermek için telefonunuzu test cihazı olarak ekleyebilirsiniz. Bunun için uygulamanızın Xcode'da **Info › URL Types** bölümünde bir adres şeması olmalı (örneğin `myapp`). SDK bu şemayı okur ve bildirim anahtarıyla birlikte Pollido'ya kendisi bildirir. Uygulama bir adresle açıldığında adresi SDK'ya iletin:
+
+```swift
+// SwiftUI
+WindowGroup {
+    ContentView()
+        .onOpenURL { Pollido.handleURL($0) }
+}
+
+// UIKit (SceneDelegate)
+func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    URLContexts.forEach { Pollido.handleURL($0.url) }
+}
+```
+
+Kurulumdan sonra uygulamayı telefonda bir kez açıp bildirim izni verin. Ardından panelde **Ayarlar › Projeler › (mobil uygulama) › Push › Test cihazları** bölümünde cihaza bir ad verin ve QR kodu telefonunuzun kamerasıyla okutun. `handleURL` yalnızca Pollido'nun test adresini işler; diğer adreslerde `false` döner.
 
 ## Veri
 

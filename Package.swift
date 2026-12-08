@@ -11,6 +11,8 @@ let package = Package(
     platforms: [.iOS(.v13), .macOS(.v11)],
     products: [
         .library(name: "PollidoSDK", targets: ["PollidoSDK"]),
+        // Bildirim eklentisi (Notification Service Extension) hedefine eklenir: push görselini indirir
+        .library(name: "PollidoNotificationService", targets: ["PollidoNotificationService"]),
     ],
     targets: [
         .target(
@@ -18,6 +20,7 @@ let package = Package(
             // Apple gizlilik bildirimi: SDK'nın topladığı veriler ve UserDefaults kullanımı (CA92.1)
             resources: [.copy("Resources/PrivacyInfo.xcprivacy")]
         ),
-        .testTarget(name: "PollidoSDKTests", dependencies: ["PollidoSDK"]),
+        .target(name: "PollidoNotificationService"),
+        .testTarget(name: "PollidoSDKTests", dependencies: ["PollidoSDK", "PollidoNotificationService"]),
     ]
 )
