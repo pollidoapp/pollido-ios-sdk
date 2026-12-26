@@ -162,3 +162,7 @@ ekranına API adresini ve `pk_test_` anahtarınızı girin, **Pollido.start** ve
 ```bash
 swift test
 ```
+
+## Lisans
+
+[Apache License 2.0](LICENSE). Copyright 2026 Pollido.
