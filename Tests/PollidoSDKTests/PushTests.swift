@@ -6,7 +6,7 @@ import XCTest
 final class PushTests: XCTestCase {
     private var core: PollidoCore!
     private var opened: [URL] = []
-    private var notices: [String] = []
+    private var notices: [TestDeviceNotice] = []
     private var session: URLSession!
     private var defaults: UserDefaults!
     private let pushId = "65a1b2c3d4e5f6a7b8c9d0e3"
@@ -27,7 +27,7 @@ final class PushTests: XCTestCase {
     private func makeCore() -> PollidoCore {
         PollidoCore(identity: Identity(defaults: defaults), session: session,
                     makePresenter: { nil }, openURL: { [unowned self] url in self.opened.append(url) },
-                    notify: { [unowned self] text in self.notices.append(text) })
+                    notify: { [unowned self] notice in self.notices.append(notice) })
     }
 
     private func start(_ core: PollidoCore) {
@@ -146,7 +146,16 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(request.json["code"] as? String, "AB12CD34")
         XCTAssertEqual(request.json["anonymousId"] as? String, core.currentAnonymousId)
         XCTAssertEqual(notices.count, 1)
-        XCTAssertTrue(notices[0].contains("test cihazı olarak eklendi"))
+        XCTAssertTrue(["Test cihazı eklendi", "Test device added"].contains(notices[0].title))
+    }
+
+    func testNoticeFollowsPhoneLanguage() {
+        XCTAssertEqual(TestDeviceNotice.added(name: "Ayşe iPhone", turkish: true).message,
+                       "Ayşe iPhone artık test bildirimlerini alabilir.")
+        XCTAssertEqual(TestDeviceNotice.added(name: nil, turkish: false).message,
+                       "This phone can now receive test notifications.")
+        XCTAssertNotEqual(TestDeviceNotice.failed(codeRejected: true, turkish: true),
+                          TestDeviceNotice.failed(codeRejected: false, turkish: true))
     }
 
     func testQRLinkBeforeStartIsSentAfterStart() {
@@ -173,7 +182,7 @@ final class PushTests: XCTestCase {
         core.handleURL(URL(string: "myapp://pollido/test-device?code=AB12CD34")!)
         settle()
         XCTAssertEqual(notices.count, 1)
-        XCTAssertFalse(notices[0].contains("eklendi:"))
+        XCTAssertEqual(notices[0], .failed(codeRejected: true, turkish: TestDeviceNotice.phoneIsTurkish))
     }
 
     func testAppURLSchemeIsReadFromInfoPlistAndSentWithToken() {

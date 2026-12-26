@@ -33,7 +33,7 @@ final class PollidoCore {
     private var pendingOpens: [String] = []
     /// start'tan önce okutulan test cihazı kodu
     private var pendingTestCode: String?
-    private let notify: (String) -> Void
+    private let notify: (TestDeviceNotice) -> Void
     /// Uygulamanın adres şeması (Info.plist > URL Types). Test cihazı QR kodu için panele bildirilir.
     private let appURLScheme: String?
 
@@ -41,7 +41,7 @@ final class PollidoCore {
          session: URLSession = .shared,
          makePresenter: @escaping () -> PopupPresenting? = PollidoCore.defaultPresenter,
          openURL: @escaping (URL) -> Void = PollidoCore.defaultOpenURL,
-         notify: @escaping (String) -> Void = PollidoCore.defaultNotify,
+         notify: @escaping (TestDeviceNotice) -> Void = PollidoCore.defaultNotify,
          appURLScheme: String? = PollidoCore.urlScheme(in: Bundle.main.infoDictionary)) {
         self.identity = identity
         self.session = session
@@ -193,18 +193,20 @@ final class PollidoCore {
     /// queue üzerinde çağrılır
     private func pairTestDevice(_ code: String) {
         guard let client = client else { return }
+        let turkish = TestDeviceNotice.phoneIsTurkish
         client.pairTestDevice(PushTestDeviceBody(anonymousId: identity.anonymousId, code: code)) { [notify] result in
-            let text: String
+            let notice: TestDeviceNotice
             switch result {
             case .success(let name):
-                text = name.map { "Bu telefon Pollido'da test cihazı olarak eklendi: \($0)" }
-                    ?? "Bu telefon Pollido'da test cihazı olarak eklendi."
-                Log.debug(text)
+                notice = .added(name: name, turkish: turkish)
+                Log.debug("Test cihazı eklendi")
             case .failure(let error):
-                if case .http(_, let message?) = error { text = message } else { text = "Test cihazı eklenemedi. İnternet bağlantınızı kontrol edip kodu tekrar okutun." }
+                var codeRejected = false
+                if case .http(400, _) = error { codeRejected = true }
+                notice = .failed(codeRejected: codeRejected, turkish: turkish)
                 Log.warn("Test cihazı eklenemedi: \(error)")
             }
-            DispatchQueue.main.async { notify(text) }
+            DispatchQueue.main.async { notify(notice) }
         }
     }
 
@@ -359,21 +361,21 @@ final class PollidoCore {
     }
 
     /// Test cihazı sonucu: ekranda kısa bir uyarı
-    static func defaultNotify(_ text: String) {
+    static func defaultNotify(_ notice: TestDeviceNotice) {
         #if os(iOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController
         while let presented = top?.presentedViewController { top = presented }
         guard let host = top else {
-            Log.debug(text)
+            Log.debug(notice.title)
             return
         }
-        let alert = UIAlertController(title: "Pollido", message: text, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Tamam", style: .default))
+        let alert = UIAlertController(title: notice.title, message: notice.message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: notice.button, style: .default))
         host.present(alert, animated: true)
         #else
-        Log.debug(text)
+        Log.debug(notice.title)
         #endif
     }
 
