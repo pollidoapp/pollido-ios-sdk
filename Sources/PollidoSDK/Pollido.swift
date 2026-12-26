@@ -17,7 +17,7 @@ import Foundation
 /// Popup'lar ana thread'de, uygulamanın üstünde gösterilir.
 public enum Pollido {
     /// SDK sürümü (backend'e `sdkVersion` olarak gönderilir).
-    public static let sdkVersion = "1.1.0"
+    public static let sdkVersion = "1.1.1"
 
     /// Popup linklerini uygulamanın kendisi yönetmek isterse (isteğe bağlı).
     public static var delegate: PollidoDelegate? {
